@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Link, NavLink, Routes, Route, Navigate, useLocation} from 'react-router-dom';
 import portada from './IMG/comida-mexicana-scaled.jpg';
 import cocina from './IMG/cheft preparando.jpg';
@@ -8,6 +8,8 @@ import postre from './IMG/comida molecular2.jpg';
 import chuletas from './IMG/imagen4Chuletas.jpg';
 import costillas from './IMG/imagencostillaspaguetiarroz.jpg';
 import './mychef.css';
+import {SeguimientoPedidos} from './SeguimientoPedidos.jsx';
+import {crearPedido} from './pedidos-demo.js';
 
 const dishes = [
   ['Pozole mexicano', 'Clásicos', 80, pozole, 'Con lechuga, rábano y chile al gusto.'],
@@ -51,6 +53,7 @@ function Home() {
         <p>Desde un buen pozole hasta un sushi de salmón. Explora el menú, arma tu pedido o elige una mesa.</p>
         <div className="mc-actions"><Link to="/Comidas" className="mc-button">Explorar el menú <span aria-hidden="true">↗</span></Link><Link to="/Comidas?modo=mesa#pedido" className="mc-outline">Reservar mesa</Link></div>
         <small>Proyecto demostrativo · Sin pedidos ni cobros reales</small>
+        <Link className="mc-textlink" to="/Seguimiento">Ver seguimiento de pedidos ↗</Link>
       </div>
       <div className="mc-hero-art"><img src={portada} alt="Tacos mexicanos con guarniciones"/><span className="mc-art-label">01 / CLÁSICOS DE LA CASA</span></div>
     </section>
@@ -82,6 +85,7 @@ function Menu({cart, change, clear}) {
   const [time, setTime] = useState('');
   const [people, setPeople] = useState('2');
   const [result, setResult] = useState(null);
+  const envio=useRef(false);
   const selected = dishes.filter(item => cart[item[0]]);
   const cost = selected.reduce((sum, [name,,amount]) => sum + amount * cart[name], 0);
   useEffect(() => {
@@ -104,8 +108,19 @@ function Menu({cart, change, clear}) {
         <form onSubmit={e=>{
           e.preventDefault();
           if (!selected.length && mode!=='mesa') return;
-          setResult(mode==='mesa' ? 'Reserva simulada: '+date.split('-').reverse().join('/')+', '+time+' h, '+people+' personas.' : 'Pedido simulado por '+price(cost)+'. No se envió ni se realizó ningún cobro.');
-          clear();
+          if(envio.current) return;
+          envio.current=true;
+          try {
+            if(mode==='mesa') {
+              setResult({texto:'Reserva simulada: '+date.split('-').reverse().join('/')+', '+time+' h, '+people+' personas.'});
+            } else {
+              const pedido=crearPedido(window.localStorage,mode,selected.map(([nombre,,precio])=>({nombre,precio,cantidad:cart[nombre]})));
+              setResult({texto:'Pedido '+pedido.folio+' guardado en este navegador por '+price(cost)+' MXN.', guardado:true});
+            }
+            clear();
+          } catch(error) {
+            setResult({texto:error.message?.startsWith('Se alcanzó')?error.message:'No se pudo guardar en este navegador. Tu carrito sigue intacto.', error:true});
+          } finally {queueMicrotask(()=>{envio.current=false;});}
         }}>
           <fieldset><legend>¿Cómo lo quieres?</legend>
             {modes.map(([id,,name])=><label className="mc-mode" key={id}><input type="radio" name="modo" value={id} checked={mode===id} onChange={()=>{setMode(id);setResult(null)}}/> {name}</label>)}
@@ -118,10 +133,10 @@ function Menu({cart, change, clear}) {
           {mode==='domicilio' && <p className="mc-demo-note">No pedimos tu dirección: este pedido es de prueba.</p>}
           {selected.length ? <ul className="mc-basket">{selected.map(([name,,amount])=><li key={name}><span>{cart[name]} × {name}</span><strong>{price(cart[name]*amount)}</strong></li>)}</ul>:<p className="mc-demo-note">Aún no agregas platillos.</p>}
           <div className="mc-total" aria-live="polite"><span>Total estimado</span><strong>{price(cost)}</strong></div>
-          <button className="mc-button" type="submit" disabled={!selected.length && mode!=='mesa'}>{mode==='mesa' ? 'Simular reserva' : 'Simular pedido'}</button>
+          <button className="mc-button" type="submit" disabled={!selected.length && mode!=='mesa'}>{mode==='mesa' ? 'Simular reserva' : 'Guardar pedido de prueba'}</button>
           {selected.length>0 && <button className="mc-textlink mc-clear" type="button" onClick={()=>{clear();setResult(null)}}>Vaciar pedido</button>}
           <p className="mc-demo-note">Sin pagos, cuentas ni reservas reales.</p>
-          {result && <p role="status" className="mc-result">{result}</p>}
+          {result && <div className="mc-result"><p role={result.error?"alert":"status"}>{result.texto}</p>{result.guardado && <Link className="mc-textlink" to="/Seguimiento">Ver seguimiento ↗</Link>}</div>}
         </form>
       </aside>
     </section>
@@ -139,7 +154,7 @@ export default function App() {
   const location = useLocation();
   const [cart, setCart] = useState({});
   const count = Object.values(cart).reduce((total, num)=>total+num,0);
-  const change = (name, step) => setCart(previous=>({...previous,[name]:Math.max(0,(previous[name]||0)+step)}));
+  const change = (name, step) => setCart(previous=>({...previous,[name]:Math.min(99,Math.max(0,(previous[name]||0)+step))}));
   useEffect(()=>{
     const id = location.hash.slice(1);
     if (id) document.getElementById(id)?.scrollIntoView({block:'start'});
@@ -149,7 +164,7 @@ export default function App() {
     <a href="#contenido" className="mc-skip">Saltar al contenido</a>
     <header className="mc-nav"><div className="mc-wrap">
       <Link className="mc-brand" to="/" aria-label="MyChef, inicio"><span aria-hidden="true">✦</span> MyChef<span className="mc-brand-dot">.</span></Link>
-      <nav aria-label="Navegación principal"><NavLink to="/" end>Inicio</NavLink><NavLink to="/Comidas">Menú</NavLink><NavLink to="/AcercadeNosotros">Nosotros</NavLink></nav>
+      <nav aria-label="Navegación principal"><NavLink to="/" end>Inicio</NavLink><NavLink to="/Comidas">Menú</NavLink><NavLink to="/Seguimiento">Seguimiento</NavLink><NavLink to="/AcercadeNosotros">Nosotros</NavLink></nav>
       <Link className="mc-cart" to="/Comidas#pedido">Mi pedido <span>{count}</span></Link>
     </div></header>
     <main id="contenido" className="mc-wrap">
@@ -157,6 +172,7 @@ export default function App() {
         <Route path="/" element={<Home/>}/>
         <Route path="/index" element={<Navigate replace to="/"/>}/>
         <Route path="/Comidas" element={<Menu cart={cart} change={change} clear={()=>setCart({})}/>}/>
+        <Route path="/Seguimiento" element={<SeguimientoPedidos/>}/>
         <Route path="/AcercadeNosotros" element={<About/>}/>
         <Route path="/Datos" element={<Navigate replace to="/AcercadeNosotros"/>}/>
         <Route path="*" element={<Navigate replace to="/"/>}/>
