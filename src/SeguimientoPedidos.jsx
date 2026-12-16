@@ -21,6 +21,7 @@ function TarjetaPedido({pedido, avanzar}) {
         <span aria-hidden="true">{i<estado?'✓':i+1}</span>{nombre}
       </li>)}
     </ol>
+    {pedido.envio>0 && <p className="mc-demo-note">El total incluye {pesos.format(pedido.envio)} MXN de envío de ejemplo.</p>}
     <ul className="mc-basket">{items.map((linea,i)=><li key={i}><span>{linea.cantidad} × {linea.nombre}</span><strong>{pesos.format(linea.cantidad*linea.precio)}</strong></li>)}</ul>
     {estado<ESTADOS.length-1 && <button className="mc-button" type="button" onClick={()=>avanzar(folio,estado)}>{acciones[estado]}</button>}
   </article>;

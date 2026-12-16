@@ -9,9 +9,11 @@ import chuletas from './IMG/imagen4Chuletas.jpg';
 import costillas from './IMG/imagencostillaspaguetiarroz.jpg';
 import './mychef.css';
 import {SeguimientoPedidos} from './SeguimientoPedidos.jsx';
-import {crearPedido} from './pedidos-demo.js';
+import {crearPedido,costoEnvio} from './pedidos-demo.js';
 import {PagoFlotante} from './PagoFlotante.jsx';
 import {TemaMyChef} from './TemaMyChef.jsx';
+import {ReservasMyChef} from './ReservasMyChef.jsx';
+import {ResumenTotal} from './ResumenTotal.jsx';
 
 const dishes = [
   ['Pozole mexicano', 'Clásicos', 80, pozole, 'Con lechuga, rábano y chile al gusto.'],
@@ -53,7 +55,7 @@ function Home() {
         <p className="mc-kicker">EST. 2023 <span>·</span> COCINA MYCHEF</p>
         <h1>El gusto de<br/>comer <em>bien.</em></h1>
         <p>Desde un buen pozole hasta un sushi de salmón. Explora el menú, arma tu pedido o elige una mesa.</p>
-        <div className="mc-actions"><Link to="/Comidas" className="mc-button">Explorar el menú <span aria-hidden="true">↗</span></Link><Link to="/Comidas?modo=mesa#pedido" className="mc-outline">Reservar mesa</Link></div>
+        <div className="mc-actions"><Link to="/Comidas" className="mc-button">Explorar el menú <span aria-hidden="true">↗</span></Link><Link to="/Reservas" className="mc-outline">Reservar mesa</Link></div>
         <small>Proyecto demostrativo · Sin pedidos ni cobros reales</small>
         <Link className="mc-textlink" to="/Seguimiento">Ver seguimiento de pedidos ↗</Link>
       </div>
@@ -61,7 +63,7 @@ function Home() {
     </section>
     <section className="mc-feature" aria-labelledby="formas">
       <div className="mc-section-top"><div><p className="mc-kicker">A TU MANERA</p><h2 id="formas">¿Cómo se te antoja?</h2></div></div>
-      <div className="mc-methods">{modes.map(([id, icon, name, desc]) => <Link key={id} to={'/Comidas?modo='+id+'#pedido'}>
+      <div className="mc-methods">{modes.map(([id, icon, name, desc]) => <Link key={id} to={id==='mesa'?'/Reservas':'/Comidas?modo='+id+'#pedido'}>
         <span className="mc-icon" aria-hidden="true">{icon}</span><div><h3>{name}</h3><p>{desc}</p></div><span aria-hidden="true">↗</span>
       </Link>)}</div>
     </section>
@@ -72,20 +74,11 @@ function Home() {
   </>;
 }
 
-function tomorrow() {
-  const d = new Date();
-  d.setDate(d.getDate()+1);
-  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-}
-
 function Menu({cart, change, clear}) {
   const location = useLocation();
   const modeFromURL = new URLSearchParams(location.search).get('modo');
   const [category, setCategory] = useState('Todo');
   const [mode, setMode] = useState('recoger');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
-  const [people, setPeople] = useState('2');
   const [result, setResult] = useState(null);
   const envio=useRef(false);
   const selected = dishes.filter(item => cart[item[0]]);
@@ -97,13 +90,14 @@ function Menu({cart, change, clear}) {
     }
   }, [modeFromURL, location.key]);
   const items=selected.map(([nombre,,precio])=>({nombre,precio,cantidad:cart[nombre]}));
+  const envioDemo=costoEnvio(mode,items);
   function guardarOrden(pago=null) {
     if(!selected.length || mode==='mesa' || envio.current)return null;
     envio.current=true;
     let r;
     try {
       const pedido=crearPedido(window.localStorage,mode,items,undefined,undefined,pago);
-      r={texto:'Pedido '+pedido.folio+' guardado en este navegador por '+price(cost)+' MXN.'+(pago?' Pago simulado, sin cargo.':''),guardado:true};
+      r={texto:'Pedido '+pedido.folio+' guardado en este navegador por '+price(cost+envioDemo)+' MXN.'+(pago?' Pago simulado, sin cargo.':''),guardado:true};
       clear();
     } catch(error) {
       r={texto:error.message?.startsWith('Se alcanzó')?error.message:'No se pudo guardar en este navegador. Tu carrito sigue intacto.',error:true};
@@ -124,30 +118,23 @@ function Menu({cart, change, clear}) {
         <p className="mc-kicker">MODO DEMO</p><h2 id="order-title">Tu pedido</h2>
         <form onSubmit={e=>{
           e.preventDefault();
-          if(mode==='mesa'){
-            setResult({texto:'Reserva simulada: '+date.split('-').reverse().join('/')+', '+time+' h, '+people+' personas.'});
-            clear();
-          }else guardarOrden();
+          if(mode!=='mesa')guardarOrden();
         }}>
           <fieldset><legend>¿Cómo lo quieres?</legend>
             {modes.map(([id,,name])=><label className="mc-mode" key={id}><input type="radio" name="modo" value={id} checked={mode===id} onChange={()=>{setMode(id);setResult(null)}}/> {name}</label>)}
           </fieldset>
-          {mode==='mesa' && <div className="mc-fields">
-            <label>Fecha<input type="date" required min={tomorrow()} value={date} onChange={e=>setDate(e.target.value)}/></label>
-            <label>Hora<select required value={time} onChange={e=>setTime(e.target.value)}><option value="">Selecciona</option>{['13:00','14:00','15:00','18:00','19:00','20:00'].map(x=><option key={x}>{x}</option>)}</select></label>
-            <label>Personas<select value={people} onChange={e=>setPeople(e.target.value)}>{[1,2,3,4,5,6].map(x=><option key={x}>{x}</option>)}</select></label>
-          </div>}
+          {mode==='mesa' && <><Link to="/Reservas" className="mc-button">Ver mesas y horarios ↗</Link><p className="mc-demo-note">La reserva de mesa se hace aparte del pedido de platillos.</p></>}
           {mode==='domicilio' && <p className="mc-demo-note">No pedimos tu dirección: este pedido es de prueba.</p>}
           {selected.length ? <ul className="mc-basket">{selected.map(([name,,amount])=><li key={name}><span>{cart[name]} × {name}</span><strong>{price(cart[name]*amount)}</strong></li>)}</ul>:<p className="mc-demo-note">Aún no agregas platillos.</p>}
-          <div className="mc-total" aria-live="polite"><span>Total estimado</span><strong>{price(cost)}</strong></div>
-          <button className="mc-button" type="submit" disabled={!selected.length && mode!=='mesa'}>{mode==='mesa' ? 'Simular reserva' : 'Guardar pedido de prueba'}</button>
+          <ResumenTotal subtotal={cost} envio={envioDemo} mostrarEnvio={mode==='domicilio'}/>
+          {mode!=='mesa' && <button className="mc-button" type="submit" disabled={!selected.length}>Guardar pedido de prueba</button>}
           {selected.length>0 && <button className="mc-textlink mc-clear" type="button" onClick={()=>{clear();setResult(null)}}>Vaciar pedido</button>}
           <p className="mc-demo-note">Sin pagos, cuentas ni reservas reales.</p>
           {result && <div className="mc-result"><p role={result.error?"alert":"status"}>{result.texto}</p>{result.guardado && <Link className="mc-textlink" to="/Seguimiento">Ver seguimiento ↗</Link>}</div>}
         </form>
       </aside>
     </section>
-    <PagoFlotante items={items} total={cost} esReserva={mode==='mesa'} guardar={guardarOrden}/>
+    <PagoFlotante items={items} subtotal={cost} envio={envioDemo} modo={mode} cambiarModo={m=>{setMode(m);setResult(null);}} guardar={guardarOrden} platillos={dishes} cambiarCantidad={(n,p)=>{setResult(null);change(n,p);}}/>
   </>;
 }
 
@@ -180,6 +167,7 @@ export default function App() {
         <Route path="/" element={<Home/>}/>
         <Route path="/index" element={<Navigate replace to="/"/>}/>
         <Route path="/Comidas" element={<Menu cart={cart} change={change} clear={()=>setCart({})}/>}/>
+        <Route path="/Reservas" element={<ReservasMyChef/>}/>
         <Route path="/Seguimiento" element={<SeguimientoPedidos/>}/>
         <Route path="/AcercadeNosotros" element={<About/>}/>
         <Route path="/Datos" element={<Navigate replace to="/AcercadeNosotros"/>}/>

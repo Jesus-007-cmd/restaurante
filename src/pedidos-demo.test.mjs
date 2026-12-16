@@ -34,7 +34,7 @@ test('método de pago ficticio se guarda sin cambiar los pedidos anteriores',()=
  const db=mock();const primero=crearPedido(db,'recoger',pozoles,folio);
  const segundo=crearPedido(db,'domicilio',pozoles,()=> '0987ABCD',undefined,'tarjeta');
  assert.equal(segundo.pago,'tarjeta');assert.equal(leerPedidos(db)[1].pago,undefined);
- assert.equal(primero.estado,0);assert.equal(totalPedido(segundo),160);
+ assert.equal(primero.estado,0);assert.equal(totalPedido(segundo),195);
  assert.throws(()=>crearPedido(db,'recoger',pozoles,()=> 'AABBCCDD',undefined,'real'));
  assert.equal(leerPedidos(db).length,2);
 });
