@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {Link} from 'react-router-dom';
-import {avanzarPedido, CLAVE_PEDIDOS, limpiarPedidos, leerPedidos, ESTADOS, totalPedido} from './pedidos-demo.js';
+import {avanzarPedido, CLAVE_PEDIDOS, limpiarPedidos, leerPedidos, ESTADOS, METODOS_PAGO, totalPedido} from './pedidos-demo.js';
 
 const pesos=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:0});
 const fecha=new Intl.DateTimeFormat('es-MX',{dateStyle:'medium',timeStyle:'short'});
@@ -15,6 +15,7 @@ function TarjetaPedido({pedido, avanzar}) {
         <h2 id={folio}>Pedido {folio}</h2><time dateTime={pedido.fecha}>{fecha.format(new Date(pedido.fecha))}</time></div>
       <strong>{pesos.format(totalPedido(pedido))} MXN</strong>
     </div>
+    {pedido.pago && <p className="mc-demo-note mc-pago-registrado">Método simulado: {METODOS_PAGO[pedido.pago]}. Sin cargo.</p>}
     <ol className="mc-timeline" aria-label="Estado del pedido">
       {ESTADOS.map((nombre,i)=><li key={nombre} aria-current={i===estado?'step':undefined} data-pasado={i<estado}>
         <span aria-hidden="true">{i<estado?'✓':i+1}</span>{nombre}

@@ -10,6 +10,8 @@ import costillas from './IMG/imagencostillaspaguetiarroz.jpg';
 import './mychef.css';
 import {SeguimientoPedidos} from './SeguimientoPedidos.jsx';
 import {crearPedido} from './pedidos-demo.js';
+import {PagoFlotante} from './PagoFlotante.jsx';
+import {TemaMyChef} from './TemaMyChef.jsx';
 
 const dishes = [
   ['Pozole mexicano', 'Clásicos', 80, pozole, 'Con lechuga, rábano y chile al gusto.'],
@@ -94,6 +96,21 @@ function Menu({cart, change, clear}) {
       setResult(null);
     }
   }, [modeFromURL, location.key]);
+  const items=selected.map(([nombre,,precio])=>({nombre,precio,cantidad:cart[nombre]}));
+  function guardarOrden(pago=null) {
+    if(!selected.length || mode==='mesa' || envio.current)return null;
+    envio.current=true;
+    let r;
+    try {
+      const pedido=crearPedido(window.localStorage,mode,items,undefined,undefined,pago);
+      r={texto:'Pedido '+pedido.folio+' guardado en este navegador por '+price(cost)+' MXN.'+(pago?' Pago simulado, sin cargo.':''),guardado:true};
+      clear();
+    } catch(error) {
+      r={texto:error.message?.startsWith('Se alcanzó')?error.message:'No se pudo guardar en este navegador. Tu carrito sigue intacto.',error:true};
+    } finally {queueMicrotask(()=>{envio.current=false;});}
+    if(!pago)setResult(r);
+    return r;
+  }
   return <>
     <section className="mc-banner"><p className="mc-kicker">LA CARTA · PRECIOS EN MXN</p><h1>Nuestro menú.</h1><p>Elige tus platillos y revisa el total de tu pedido de prueba.</p></section>
     <section className="mc-feature mc-menu" aria-label="Platillos">
@@ -107,20 +124,10 @@ function Menu({cart, change, clear}) {
         <p className="mc-kicker">MODO DEMO</p><h2 id="order-title">Tu pedido</h2>
         <form onSubmit={e=>{
           e.preventDefault();
-          if (!selected.length && mode!=='mesa') return;
-          if(envio.current) return;
-          envio.current=true;
-          try {
-            if(mode==='mesa') {
-              setResult({texto:'Reserva simulada: '+date.split('-').reverse().join('/')+', '+time+' h, '+people+' personas.'});
-            } else {
-              const pedido=crearPedido(window.localStorage,mode,selected.map(([nombre,,precio])=>({nombre,precio,cantidad:cart[nombre]})));
-              setResult({texto:'Pedido '+pedido.folio+' guardado en este navegador por '+price(cost)+' MXN.', guardado:true});
-            }
+          if(mode==='mesa'){
+            setResult({texto:'Reserva simulada: '+date.split('-').reverse().join('/')+', '+time+' h, '+people+' personas.'});
             clear();
-          } catch(error) {
-            setResult({texto:error.message?.startsWith('Se alcanzó')?error.message:'No se pudo guardar en este navegador. Tu carrito sigue intacto.', error:true});
-          } finally {queueMicrotask(()=>{envio.current=false;});}
+          }else guardarOrden();
         }}>
           <fieldset><legend>¿Cómo lo quieres?</legend>
             {modes.map(([id,,name])=><label className="mc-mode" key={id}><input type="radio" name="modo" value={id} checked={mode===id} onChange={()=>{setMode(id);setResult(null)}}/> {name}</label>)}
@@ -140,6 +147,7 @@ function Menu({cart, change, clear}) {
         </form>
       </aside>
     </section>
+    <PagoFlotante items={items} total={cost} esReserva={mode==='mesa'} guardar={guardarOrden}/>
   </>;
 }
 
@@ -165,7 +173,7 @@ export default function App() {
     <header className="mc-nav"><div className="mc-wrap">
       <Link className="mc-brand" to="/" aria-label="MyChef, inicio"><span aria-hidden="true">✦</span> MyChef<span className="mc-brand-dot">.</span></Link>
       <nav aria-label="Navegación principal"><NavLink to="/" end>Inicio</NavLink><NavLink to="/Comidas">Menú</NavLink><NavLink to="/Seguimiento">Seguimiento</NavLink><NavLink to="/AcercadeNosotros">Nosotros</NavLink></nav>
-      <Link className="mc-cart" to="/Comidas#pedido">Mi pedido <span>{count}</span></Link>
+      <div className="mc-nav-tools"><TemaMyChef/><Link className="mc-cart" to="/Comidas#pedido">Mi pedido <span>{count}</span></Link></div>
     </div></header>
     <main id="contenido" className="mc-wrap">
       <Routes>
